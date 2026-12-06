@@ -3759,6 +3759,14 @@ em {
     overflow-x: hidden;
 }
 
+@supports (overflow-x: clip) {
+    html,
+    body,
+    .main-website {
+        overflow-x: clip;
+    }
+}
+
 @supports (height: 100dvh) {
     .door-intro,
     .brand-intro,
@@ -3810,24 +3818,36 @@ em {
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 10px;
+        flex-shrink: 0;
     }
 
     .nav-container {
         padding: 10px 18px;
-        gap: 12px;
+        gap: 10px;
+        max-width: 100%;
+    }
+
+    .nav-brand {
+        min-width: 0;
+        flex-shrink: 1;
     }
 
     .nav-brand-logo {
         height: 40px;
+        max-width: 100%;
     }
 
     .nav-actions {
-        gap: 10px;
+        gap: 8px;
         flex-shrink: 0;
     }
 
     .nav-ig-luxury {
-        padding: 7px 14px;
+        padding: 8px 14px;
+        min-height: 38px;
         font-size: 10.5px;
         letter-spacing: 0.1em;
         white-space: nowrap;
@@ -3841,13 +3861,41 @@ em {
         -webkit-overflow-scrolling: touch;
     }
 
+    .drawer-close {
+        min-width: 44px;
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .drawer-menu {
+        gap: 8px;
+        margin: 24px 0;
+    }
+
+    .drawer-link {
+        display: block;
+        padding: 10px 4px;
+        min-height: 44px;
+        line-height: 1.4;
+    }
+
+    .drawer-ig-btn {
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
     /* Hero Section Tablet Alignment */
     .hero-section {
         padding: 40px 20px 56px;
+        overflow-x: clip;
     }
 
     .hero-container {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         gap: 34px;
         text-align: center;
     }
@@ -3857,6 +3905,7 @@ em {
         max-width: 640px;
         margin: 0 auto;
         width: 100%;
+        min-width: 0;
     }
 
     .hero-divider {
@@ -3875,6 +3924,12 @@ em {
         margin-left: auto;
         margin-right: auto;
         text-align: left;
+        max-width: 100%;
+    }
+
+    .highlight-item {
+        align-items: flex-start;
+        line-height: 1.45;
     }
 
     .hero-cta-group {
@@ -3885,10 +3940,12 @@ em {
     .hero-media-col {
         width: 100%;
         max-width: 100%;
+        min-width: 0;
     }
 
     .hero-slideshow-card {
         max-width: 500px;
+        width: 100%;
         margin: 0 auto;
     }
 
@@ -3898,7 +3955,14 @@ em {
     }
 
     .hero-skyblue-stars {
-        inset: -12px -14px;
+        inset: -10px -8px;
+    }
+
+    .slideshow-pagination {
+        flex-wrap: wrap;
+        justify-content: center;
+        max-width: 100%;
+        padding: 0 8px;
     }
 }
 
@@ -3908,32 +3972,63 @@ em {
 @media (max-width: 768px) {
     /* Reference Double-Door Intro Mobile Proportions */
     .door-intro {
-        --ref-frame-border-1: 10px;
-        --ref-frame-border-2: 12px;
+        --ref-frame-border-1: 8px;
+        --ref-frame-border-2: 10px;
         --ref-sill-height: 8px;
-        --ref-welcome-width: min(260px, 78vw);
-        --ref-backplate-width: 50px;
-        --ref-backplate-height: 140px;
-        --ref-heart-width: 72px;
+        --ref-welcome-width: min(240px, 68vw);
+        --ref-handle-top: 51%;
+        --ref-backplate-width: 44px;
+        --ref-backplate-height: 124px;
+        --ref-heart-width: 64px;
     }
 
     .ref-welcome-hanger {
-        top: calc(44px + env(safe-area-inset-top, 0px));
+        top: calc(28px + env(safe-area-inset-top, 0px));
+    }
+
+    .ref-corner-heart {
+        width: clamp(18px, 4.5vw, 26px);
+        height: clamp(18px, 4.5vw, 26px);
+        top: 1.6%;
+    }
+
+    .corner-heart-left {
+        left: 3%;
+    }
+
+    .corner-heart-right {
+        right: 3%;
+    }
+
+    .ref-boiserie-bevel {
+        inset: 3px;
+    }
+
+    .ref-boiserie-field {
+        inset: 6px;
+    }
+
+    .ref-boiserie-fillet {
+        inset: 3px;
     }
 
     .ref-bottom-cta-wrap,
     .ref-door-controls {
-        bottom: calc(26px + env(safe-area-inset-bottom, 0px));
+        bottom: calc(24px + env(safe-area-inset-bottom, 0px));
     }
 
     .ref-open-door-btn,
     .ref-btn-open-door {
-        padding: 11px 26px;
+        padding: 12px 26px;
+        min-height: 46px;
+        justify-content: center;
+        white-space: nowrap;
+        max-width: calc(100vw - 32px);
     }
 
     .ref-btn-label {
-        font-size: 12.5px;
-        letter-spacing: 0.22em;
+        font-size: 12px;
+        letter-spacing: 0.2em;
     }
 
     /* Brand Logo Reveal Mobile Bounds */
@@ -3942,30 +4037,56 @@ em {
         width: min(94vw, 560px);
     }
 
-    /* Section Vertical Spacing & Typography */
+    .ref-btn-skip-brand,
+    .btn-skip-brand {
+        bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+        right: 16px;
+        min-height: 40px;
+        padding: 8px 18px;
+    }
+
+    /* Section Vertical Spacing, Overflow Guard & Typography */
     .collection-section,
     .how-section,
     .faq-section {
-        padding: 64px 18px;
+        padding: 60px 16px;
+        overflow-x: clip;
     }
 
     .about-section {
-        padding: 68px 18px;
+        padding: 64px 16px;
+        overflow-x: clip;
     }
 
     .contact-section {
-        padding: 64px 18px 72px;
+        padding: 60px 16px 68px;
+        overflow-x: clip;
+    }
+
+    .section-container {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
     }
 
     .section-heading {
-        margin-bottom: 36px;
+        margin-bottom: 32px;
+        max-width: 100%;
+    }
+
+    .section-subtitle-wrap {
+        flex-wrap: wrap;
+        justify-content: center;
+        text-align: center;
+        letter-spacing: 0.16em;
     }
 
     .section-title,
     .about-title,
     .contact-title {
-        font-size: clamp(28px, 6.8vw, 38px);
+        font-size: clamp(26px, 6.8vw, 38px);
         line-height: 1.15;
+        overflow-wrap: break-word;
     }
 
     .section-desc {
@@ -3976,13 +4097,14 @@ em {
 
     /* About Card & Contact Card Mobile Padding */
     .about-card {
-        padding: 38px 26px;
+        padding: 36px 24px;
+        max-width: 100%;
     }
 
     .about-body {
         font-size: 14.5px;
         line-height: 1.75;
-        margin-bottom: 28px;
+        margin-bottom: 26px;
     }
 
     .about-lead {
@@ -3994,7 +4116,8 @@ em {
     }
 
     .contact-card {
-        padding: 32px 24px;
+        padding: 30px 22px;
+        max-width: 100%;
     }
 
     .form-row {
@@ -4002,19 +4125,25 @@ em {
         gap: 14px;
     }
 
-    /* Prevent iOS Safari auto-zoom on form field focus by using 16px font-size */
+    /* Prevent iOS Safari auto-zoom & intrinsic date/select overflow */
     .form-group input,
     .form-group select {
         font-size: 16px;
         padding: 11px 14px;
+        min-height: 46px;
         width: 100%;
         max-width: 100%;
         min-width: 0;
         box-sizing: border-box;
     }
 
+    .form-group input[type="date"] {
+        -webkit-appearance: none;
+        appearance: none;
+    }
+
     .form-group select {
-        padding-right: 30px;
+        padding-right: 32px;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -4024,12 +4153,22 @@ em {
         width: 100%;
     }
 
+    .btn-copy-inquiry,
+    .btn-open-ig {
+        min-height: 46px;
+    }
+
     /* FAQ Accordion Mobile Comfort */
     .faq-question {
-        padding: 15px 18px;
+        padding: 16px 18px;
         font-size: 14px;
         gap: 12px;
         line-height: 1.45;
+        min-height: 52px;
+    }
+
+    .faq-icon {
+        flex-shrink: 0;
     }
 
     .faq-answer {
@@ -4039,79 +4178,102 @@ em {
 
     /* Dress Details Modal Mobile Refinement */
     .dress-modal {
-        padding: 14px;
+        padding: 12px;
     }
 
     .modal-content {
-        padding: 26px 18px 22px;
-        max-height: 90vh;
-        max-height: 90dvh;
+        padding: 48px 18px 22px;
+        max-height: 92vh;
+        max-height: 92dvh;
         -webkit-overflow-scrolling: touch;
     }
 
     .modal-close {
-        top: 12px;
-        right: 12px;
-        width: 34px;
-        height: 34px;
+        top: 10px;
+        right: 10px;
+        width: 40px;
+        height: 40px;
+        font-size: 24px;
     }
 }
 
 /* --------------------------------------------------------------------------
-   D. SMARTPHONES PORTRAIT (max-width: 600px)
+   D. SMARTPHONES PORTRAIT (max-width: 600px — covers 430px+, 414px, 390px, 375px, 320px)
    -------------------------------------------------------------------------- */
 @media (max-width: 600px) {
     /* Header & Navigation */
     .nav-container {
-        padding: 10px 14px;
+        padding: 8px 12px;
+        gap: 8px;
     }
 
     .nav-brand-logo {
-        height: 35px;
+        height: 34px;
     }
 
     .nav-ig-luxury {
-        padding: 6px 12px;
+        padding: 7px 11px;
+        min-height: 36px;
         font-size: 10px;
         letter-spacing: 0.08em;
-        gap: 6px;
+        gap: 5px;
     }
 
     .nav-ig-luxury svg {
         width: 13px;
         height: 13px;
+        flex-shrink: 0;
+    }
+
+    /* Double-Door Intro Smartphone Proportions (zero overlap between Welcome sign, handles, and CTA) */
+    .door-intro {
+        --ref-welcome-width: min(215px, 62vw);
+        --ref-handle-top: 53%;
+        --ref-backplate-width: 38px;
+        --ref-backplate-height: 108px;
+        --ref-heart-width: 56px;
+    }
+
+    .ref-welcome-hanger {
+        top: calc(18px + env(safe-area-inset-top, 0px));
     }
 
     /* Hero Section Mobile Typography, Buttons & Spacing */
     .hero-section {
-        padding: 26px 16px 44px;
+        padding: 24px 16px 40px;
     }
 
     .hero-container {
-        gap: 28px;
+        gap: 26px;
     }
 
     .hero-badge {
         font-size: 9.5px;
-        letter-spacing: 0.14em;
-        padding: 5px 13px;
+        letter-spacing: 0.12em;
+        padding: 6px 12px;
         margin-bottom: 14px;
+        max-width: 100%;
+        flex-wrap: wrap;
+        justify-content: center;
+        text-align: center;
+        line-height: 1.4;
     }
 
     .hero-title {
         margin-bottom: 14px;
+        max-width: 100%;
     }
 
     .title-line.title-serif {
-        font-size: clamp(30px, 8.2vw, 40px);
+        font-size: clamp(28px, 8vw, 40px);
     }
 
     .title-line.title-script {
-        font-size: clamp(38px, 10.6vw, 52px);
+        font-size: clamp(36px, 10.4vw, 52px);
     }
 
     .hero-divider {
-        width: 170px;
+        width: min(170px, 60%);
         margin-bottom: 16px;
     }
 
@@ -4128,18 +4290,21 @@ em {
 
     .hero-highlights {
         gap: 8px;
-        margin-bottom: 24px;
+        margin-bottom: 22px;
+        width: 100%;
+        max-width: 340px;
     }
 
     .highlight-item {
         font-size: 12.5px;
+        gap: 8px;
     }
 
     .hero-cta-group {
         flex-direction: column;
         align-items: stretch;
         width: 100%;
-        max-width: 310px;
+        max-width: 320px;
         margin: 0 auto;
         gap: 10px;
     }
@@ -4147,31 +4312,38 @@ em {
     .btn-primary-gold,
     .btn-secondary-outline {
         width: 100%;
+        min-height: 46px;
         justify-content: center;
         text-align: center;
-        padding: 13px 20px;
+        padding: 13px 18px;
         font-size: 11.5px;
     }
 
-    /* Dress Slideshow & HD Frame Mobile Scaling */
+    /* Dress Slideshow & HD Frame Mobile Scaling (zero star overflow or arrow collision) */
     .hero-frame-container {
-        width: min(340px, calc(100vw - 32px));
+        width: min(350px, calc(100vw - 32px));
         max-width: 100%;
         margin: 0 auto 6px;
     }
 
     .hero-skyblue-stars {
-        inset: -8px -4px;
+        inset: 4px 14px;
     }
 
     .sb-star {
-        font-size: 16px !important;
+        font-size: 13px !important;
+    }
+
+    /* Hide mid-height side stars that sit behind prev/next buttons on narrow mobile screens */
+    .sb-star.sb-5,
+    .sb-star.sb-6 {
+        opacity: 0 !important;
     }
 
     .slide-nav-btn {
-        width: 34px;
-        height: 34px;
-        font-size: 20px;
+        width: 40px;
+        height: 40px;
+        font-size: 22px;
     }
 
     .prev-btn { left: 4px; }
@@ -4181,66 +4353,185 @@ em {
         font-size: 23px;
     }
 
+    /* 17 Pagination Dots: wrap cleanly into centered rows with tappable spacing */
     .slideshow-pagination {
-        margin-top: 10px;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px 8px;
+        margin-top: 12px;
+        padding: 2px 6px;
+        max-width: min(340px, 100%);
     }
 
-    /* Collection Filters & Cards */
+    .page-dot {
+        width: 8px;
+        height: 8px;
+        position: relative;
+    }
+
+    .page-dot::after {
+        content: "";
+        position: absolute;
+        inset: -8px;
+    }
+
+    .page-dot.active {
+        width: 20px;
+    }
+
+    /* Collection Filters: clean 2x2 balanced grid on phones for easy tapping & zero crowding */
     .collection-filters {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+        max-width: 420px;
         gap: 8px;
     }
 
     .filter-tab {
-        padding: 7px 14px;
-        font-size: 11px;
+        width: 100%;
+        min-height: 44px;
+        padding: 8px 10px;
+        font-size: 10.5px;
+        letter-spacing: 0.04em;
+        line-height: 1.25;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+    }
+
+    /* Dress Cards: Eliminate Badge vs. Garment/Model Toggle Overlap */
+    .dress-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 20px;
+    }
+
+    .dress-card {
+        max-width: 100%;
     }
 
     .dress-image-container {
-        height: 330px;
+        height: clamp(290px, 76vw, 350px);
+        padding: 44px 14px 52px;
+    }
+
+    .primary-card-img {
+        max-width: 86%;
+        max-height: 100%;
+    }
+
+    .dress-label {
+        top: 12px;
+        left: 12px;
+        max-width: calc(100% - 24px);
+        font-size: 9px;
+        padding: 4px 10px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Move Garment/Model switcher to bottom-right on phones so it NEVER overlaps the top-left badge */
+    .card-photo-toggle {
+        top: auto;
+        bottom: 10px;
+        right: 12px;
+        padding: 3px;
+    }
+
+    .photo-toggle-btn {
+        padding: 5px 12px;
+        min-height: 30px;
+        font-size: 10.5px;
+    }
+
+    /* Disable hover-only dark overlay on touch devices so tapping cards opens the modal cleanly */
+    .dress-card:hover {
+        transform: none;
+    }
+
+    .dress-card:hover .image-overlay {
+        opacity: 0;
     }
 
     .dress-info {
-        padding: 18px 18px 20px;
+        padding: 16px 16px 18px;
+    }
+
+    .dress-meta {
+        flex-wrap: wrap;
+        gap: 6px 10px;
     }
 
     .dress-name {
         font-size: 22px;
     }
 
+    .dress-pricing-row {
+        flex-wrap: wrap;
+        gap: 6px 10px;
+    }
+
     .dress-price {
         font-size: 24px;
     }
 
+    .card-inquire-trigger {
+        min-height: 44px;
+        padding: 11px 14px;
+    }
+
     /* How Renting Works Cards */
+    .steps-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+
     .step-card {
-        padding: 24px 20px 22px;
+        padding: 24px 18px 22px;
     }
 
     /* About & Contact Cards */
     .about-card {
-        padding: 30px 18px;
+        padding: 28px 18px;
         border-radius: 14px;
     }
 
     .contact-card {
-        padding: 26px 18px;
+        padding: 24px 16px;
         border-radius: 14px;
     }
 
-    /* Footer Mobile Spacing */
+    .form-actions {
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .btn-copy-inquiry,
+    .btn-open-ig {
+        width: 100%;
+        padding: 13px 16px;
+        text-align: center;
+    }
+
+    /* Footer Mobile Spacing (extra bottom room so Back-to-Top button never overlaps copyright text) */
     .boutique-footer {
-        padding: 22px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+        padding: 24px 16px calc(68px + env(safe-area-inset-bottom, 0px));
+        overflow-x: clip;
     }
 
     .footer-links-list {
-        gap: 8px 10px;
+        gap: 6px 12px;
     }
 
     .footer-links-list li:not(:last-child)::after {
-        margin-left: 10px;
+        margin-left: 12px;
     }
 
     .footer-links-list a {
+        display: inline-block;
+        padding: 6px 2px;
         font-size: 10.5px;
         letter-spacing: 0.1em;
     }
@@ -4251,27 +4542,92 @@ em {
         gap: 10px;
     }
 
+    .footer-ig-link {
+        width: 44px;
+        height: 44px;
+    }
+
     /* Modal Mobile Sizing (Preserves exact 426:600 aspect ratio of images/frame.png) */
+    .modal-grid {
+        gap: 20px;
+    }
+
     .modal-image-frame {
         width: 100%;
-        max-width: min(300px, calc(100vw - 64px));
+        max-width: min(290px, calc(100vw - 60px));
         aspect-ratio: 426 / 600;
         height: auto;
         padding: 0;
     }
 
-    .modal-view-tab {
-        padding: 6px 12px;
+    .modal-model-placeholder {
+        padding: 12px 10px;
+        width: 92%;
+        max-width: 92%;
+    }
+
+    .placeholder-icon {
+        font-size: 18px;
+        margin-bottom: 6px;
+    }
+
+    .placeholder-title {
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        margin-bottom: 4px;
+    }
+
+    .placeholder-desc {
         font-size: 10.5px;
+        line-height: 1.35;
+        margin-bottom: 8px;
+    }
+
+    .placeholder-tag {
+        font-size: 8px;
+        letter-spacing: 0.08em;
+        padding: 3px 7px;
+    }
+
+    .modal-gallery-switcher {
+        width: 100%;
+        max-width: 300px;
+        justify-content: center;
+        gap: 4px;
+    }
+
+    .modal-view-tab {
+        flex: 1;
+        justify-content: center;
+        padding: 8px 10px;
+        min-height: 38px;
+        font-size: 10.5px;
+        white-space: nowrap;
+    }
+
+    .modal-curated-badge {
+        text-align: center;
+        font-size: 9.5px;
+        letter-spacing: 0.14em;
     }
 
     .modal-dress-title {
         font-size: 28px;
     }
 
+    .modal-size-wrap {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
     .rental-card {
-        padding: 16px;
+        padding: 16px 14px;
         margin-bottom: 18px;
+    }
+
+    .rental-card-header {
+        flex-wrap: wrap;
+        gap: 6px;
     }
 
     .price-main {
@@ -4283,10 +4639,19 @@ em {
         gap: 6px;
     }
 
+    .btn-modal-inquire,
+    .btn-modal-copy {
+        min-height: 46px;
+        padding: 12px 14px;
+        text-align: center;
+    }
+
     /* Floating Back to Top Safe Area */
     .back-to-top-float {
         right: 14px;
-        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+        width: 44px;
+        height: 44px;
     }
 }
 
@@ -4295,38 +4660,229 @@ em {
    -------------------------------------------------------------------------- */
 @media (max-width: 380px) {
     .nav-container {
-        padding: 9px 12px;
+        padding: 8px 10px;
+        gap: 6px;
     }
 
     .nav-brand-logo {
-        height: 31px;
+        height: 29px;
+        max-width: 112px;
+    }
+
+    .nav-actions {
+        gap: 4px;
     }
 
     .nav-ig-luxury {
-        padding: 5px 10px;
+        padding: 6px 9px;
+        min-height: 34px;
         font-size: 9px;
-        letter-spacing: 0.06em;
+        letter-spacing: 0.05em;
+        gap: 4px;
+    }
+
+    .nav-ig-luxury svg {
+        width: 12px;
+        height: 12px;
+    }
+
+    .mobile-toggle {
+        min-width: 40px;
+        min-height: 40px;
+        padding: 8px;
+    }
+
+    .mobile-toggle .bar {
+        width: 21px;
+    }
+
+    /* Double-Door Intro Compact Fit (320px–380px) */
+    .door-intro {
+        --ref-welcome-width: min(190px, 60vw);
+        --ref-handle-top: 54%;
+        --ref-heart-width: 48px;
+        --ref-backplate-width: 34px;
+        --ref-backplate-height: 98px;
+    }
+
+    .ref-welcome-hanger {
+        top: calc(14px + env(safe-area-inset-top, 0px));
+    }
+
+    .ref-btn-open-door,
+    .ref-open-door-btn {
+        padding: 11px 18px;
+        min-width: 0;
+        width: min(260px, calc(100vw - 32px));
+    }
+
+    .ref-btn-label {
+        font-size: 11px;
+        letter-spacing: 0.15em;
+    }
+
+    /* Hero Section Compact Fit (320px–380px) */
+    .hero-section {
+        padding: 20px 12px 34px;
+    }
+
+    .hero-badge {
+        font-size: 8.5px;
+        letter-spacing: 0.09em;
+        padding: 5px 10px;
+    }
+
+    .title-line.title-serif {
+        font-size: clamp(26px, 8.2vw, 32px);
+    }
+
+    .title-line.title-script {
+        font-size: clamp(33px, 10.6vw, 42px);
+    }
+
+    .hero-description {
+        font-size: 13px;
+    }
+
+    .highlight-item {
+        font-size: 12px;
     }
 
     .hero-frame-container {
         width: calc(100vw - 24px);
     }
 
-    .door-intro {
-        --ref-welcome-width: 82vw;
-        --ref-heart-width: 62px;
-        --ref-backplate-width: 44px;
-        --ref-backplate-height: 125px;
+    .hero-skyblue-stars {
+        inset: 4px 10px;
     }
 
-    .ref-btn-open-door,
-    .ref-open-door-btn {
-        padding: 10px 20px;
-        min-width: 78vw;
+    .sb-star {
+        font-size: 11px !important;
+        opacity: 0.78;
+    }
+
+    .slide-nav-btn {
+        width: 36px;
+        height: 36px;
+        font-size: 20px;
+    }
+
+    .prev-btn { left: 2px; }
+    .next-btn { right: 2px; }
+
+    .caption-title {
+        font-size: 21px;
+    }
+
+    .slideshow-pagination {
+        gap: 7px 6px;
+    }
+
+    /* Sections & Cards Compact Fit (320px–380px) */
+    .collection-section,
+    .how-section,
+    .faq-section,
+    .about-section,
+    .contact-section {
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+
+    .filter-tab {
+        font-size: 9.5px;
+        padding: 8px 6px;
+        letter-spacing: 0.02em;
     }
 
     .dress-image-container {
-        height: 295px;
+        height: 275px;
+        padding: 40px 10px 48px;
+    }
+
+    .dress-info {
+        padding: 14px 14px 16px;
+    }
+
+    .dress-price {
+        font-size: 22px;
+    }
+
+    .about-card,
+    .contact-card {
+        padding: 22px 14px;
+    }
+
+    .faq-question {
+        padding: 14px 14px;
+        font-size: 13px;
+    }
+
+    .faq-answer {
+        padding: 0 14px 14px;
+        font-size: 12.5px;
+    }
+
+    /* Modal Compact Fit (320px–380px) */
+    .dress-modal {
+        padding: 8px;
+    }
+
+    .modal-content {
+        padding: 46px 14px 18px;
+        border-radius: 14px;
+    }
+
+    .modal-image-frame {
+        max-width: min(245px, calc(100vw - 44px));
+    }
+
+    .modal-view-tab {
+        font-size: 9.5px;
+        padding: 7px 6px;
+        gap: 4px;
+        letter-spacing: 0.04em;
+    }
+
+    .modal-curated-badge {
+        font-size: 8.5px;
+        letter-spacing: 0.09em;
+    }
+
+    .modal-dress-title {
+        font-size: 25px;
+    }
+
+    .modal-description {
+        font-size: 13px;
+    }
+
+    .btn-modal-inquire,
+    .btn-modal-copy {
+        font-size: 10.5px;
+        letter-spacing: 0.06em;
+    }
+
+    /* Footer Compact Fit (320px–380px) */
+    .footer-tagline {
+        font-size: 13px;
+    }
+
+    .footer-links-list {
+        gap: 4px 8px;
+    }
+
+    .footer-links-list li:not(:last-child)::after {
+        margin-left: 8px;
+    }
+
+    .footer-links-list a {
+        font-size: 9.5px;
+        letter-spacing: 0.07em;
+    }
+
+    .footer-bottom {
+        font-size: 9.5px;
+        line-height: 1.5;
     }
 }
 
@@ -4335,13 +4891,20 @@ em {
    -------------------------------------------------------------------------- */
 @media (max-height: 540px) and (orientation: landscape) {
     .ref-welcome-hanger {
-        top: 24px;
-        transform: translateX(-50%) scale(0.72);
+        top: 12px;
+        transform: translateX(-50%) scale(0.66);
+    }
+
+    .door-intro {
+        --ref-handle-top: 52%;
+        --ref-heart-width: 52px;
+        --ref-backplate-width: 34px;
+        --ref-backplate-height: 96px;
     }
 
     .ref-door-controls,
     .ref-bottom-cta-wrap {
-        bottom: 20px;
+        bottom: 14px;
         transform: scale(0.82);
     }
 
@@ -4350,7 +4913,7 @@ em {
     }
 
     .modal-content {
-        padding: 20px 18px;
+        padding: 24px 18px 18px;
         max-height: 94dvh;
     }
 }
