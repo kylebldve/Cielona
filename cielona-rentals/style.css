@@ -193,9 +193,14 @@ em {
 
 .glowing-star {
     display: inline-block;
+    font-family: 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', serif;
+    font-style: normal;
+    font-weight: 400;
+    line-height: 1;
     color: var(--star-deep-pastel);
     filter: drop-shadow(0 0 4px rgba(120, 184, 222, 0.65))
             drop-shadow(0 0 8px rgba(163, 213, 238, 0.45));
+    animation: starGlowPulse 4.8s ease-in-out infinite;
     transition: filter 0.3s ease;
 }
 
@@ -260,6 +265,9 @@ em {
 .sb-star {
     position: absolute;
     display: inline-block;
+    font-family: 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', serif;
+    font-style: normal;
+    font-weight: 400;
     font-size: 21px;
     line-height: 1;
     user-select: none;
@@ -294,12 +302,22 @@ em {
 .ambient-star {
     position: absolute;
     display: inline-block;
+    font-family: 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', serif;
+    font-style: normal;
+    font-weight: 400;
     font-size: 18px;
     line-height: 1;
     user-select: none;
     pointer-events: none;
     text-shadow: 0 0 6px rgba(120, 184, 222, 0.65), 0 0 12px rgba(163, 213, 238, 0.45);
 }
+
+.ambient-star:nth-child(1) { animation-delay: 0.2s; }
+.ambient-star:nth-child(2) { animation-delay: 1.1s; }
+.ambient-star:nth-child(3) { animation-delay: 1.9s; }
+.ambient-star:nth-child(4) { animation-delay: 0.6s; }
+.ambient-star:nth-child(5) { animation-delay: 1.5s; }
+.ambient-star:nth-child(6) { animation-delay: 2.3s; }
 
 .ambient-star.as-light  { color: var(--star-light-pastel);  font-size: 17px; }
 .ambient-star.as-medium { color: var(--star-medium-pastel); font-size: 20px; }
@@ -310,13 +328,17 @@ em {
 
 @media (max-width: 1024px) {
     .section-ambient-stars {
-        opacity: 0.72;
+        opacity: 0.75;
     }
 }
 
 @media (max-width: 640px) {
     .section-ambient-stars {
-        display: none;
+        opacity: 0.65;
+    }
+
+    .ambient-star {
+        font-size: 13px !important;
     }
 }
 
@@ -1375,7 +1397,9 @@ em {
     pointer-events: none;
 }
 
-/* MANUAL EDITING: LOGO SIZE & STAGE PROPORTIONS */
+/* MANUAL EDITING: LOGO SIZE & STAGE PROPORTIONS
+   mix-blend-mode: multiply sits on the stage (direct child of .brand-intro) so the
+   video's white background blends 100% seamlessly into #FAF8F3 with zero visible box */
 .ref-preloader-stage {
     position: relative;
     width: min(92vw, 900px);
@@ -1383,6 +1407,8 @@ em {
     display: flex;
     align-items: center;
     justify-content: center;
+    background: transparent;
+    mix-blend-mode: multiply;
     opacity: 0;
     transform: scale(0.98) translateY(0px);
     transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
@@ -1390,7 +1416,7 @@ em {
 
 .brand-intro.animating .ref-preloader-stage {
     opacity: 1;
-    transform: scale(1) translateY(0px);
+    transform: none;
 }
 
 .brand-intro.finishing .ref-preloader-stage {
@@ -1398,8 +1424,8 @@ em {
     transform: scale(0.98) translateY(-24px);
 }
 
-/* Hardware-accelerated direct video presentation with seamless multiply white-keying
-   over #FAF8F3 — identical across local file://, Vercel HTTPS, desktop, and mobile */
+/* Hardware-accelerated direct video presentation — contrast/brightness clips any
+   compression near-white to pure #FFFFFF so parent multiply blend is 100% invisible */
 .ref-preloader-video,
 .ref-preloader-video-hidden,
 .ref-preloader-video.direct-video-fallback,
@@ -1410,10 +1436,10 @@ em {
     object-fit: contain;
     opacity: 1;
     display: block;
+    background: transparent;
     pointer-events: none;
-    mix-blend-mode: multiply;
-    filter: brightness(1.02) contrast(1.02);
-    transform: translateZ(0);
+    mix-blend-mode: normal;
+    filter: contrast(1.08) brightness(1.04);
 }
 
 .ref-preloader-canvas {
@@ -1722,6 +1748,8 @@ em {
 }
 
 .hero-container {
+    position: relative;
+    z-index: 2;
     display: grid;
     grid-template-columns: 1.15fr 0.85fr;
     gap: 48px;
@@ -1792,7 +1820,7 @@ em {
 }
 
 .hero-divider .symbol {
-    color: var(--gold-primary);
+    color: var(--star-deep-pastel);
     font-size: 13px;
 }
 
@@ -2111,6 +2139,8 @@ em {
 }
 
 .section-container {
+    position: relative;
+    z-index: 2;
     max-width: 1280px;
     margin: 0 auto;
 }
@@ -2157,7 +2187,7 @@ em {
 }
 
 .section-divider .diamond {
-    color: var(--gold-primary);
+    color: var(--star-deep-pastel);
     font-size: 11px;
 }
 
@@ -3380,7 +3410,7 @@ em {
 
 .placeholder-icon {
     font-size: 24px;
-    color: var(--gold-dark);
+    color: var(--star-deep-pastel);
     margin-bottom: 10px;
 }
 
@@ -4327,10 +4357,13 @@ em {
         font-size: 13px !important;
     }
 
-    /* Hide mid-height side stars that sit behind prev/next buttons on narrow mobile screens */
-    .sb-star.sb-5,
+    /* Keep all 10 hero stars visible on mobile while keeping side stars clear of prev/next buttons */
+    .sb-star.sb-5 {
+        top: 35% !important;
+    }
+
     .sb-star.sb-6 {
-        opacity: 0 !important;
+        top: 68% !important;
     }
 
     .slide-nav-btn {
