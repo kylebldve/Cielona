@@ -1398,8 +1398,9 @@ em {
 }
 
 /* MANUAL EDITING: LOGO SIZE & STAGE PROPORTIONS
-   mix-blend-mode: multiply sits on the stage (direct child of .brand-intro) so the
-   video's white background blends 100% seamlessly into #FAF8F3 with zero visible box */
+   - Default (fallback): mix-blend-mode: multiply on the stage blends white cleanly over #FAF8F3.
+   - WebGL Keyed mode (.webgl-keyed): GPU shader renders true alpha transparency on <canvas>
+     so mobile OS video overlays (iOS Safari / Android) NEVER show a white background box. */
 .ref-preloader-stage {
     position: relative;
     width: min(92vw, 900px);
@@ -1414,6 +1415,10 @@ em {
     transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.ref-preloader-stage.webgl-keyed {
+    mix-blend-mode: normal;
+}
+
 .brand-intro.animating .ref-preloader-stage {
     opacity: 1;
     transform: none;
@@ -1424,8 +1429,7 @@ em {
     transform: scale(0.98) translateY(-24px);
 }
 
-/* Hardware-accelerated direct video presentation — contrast/brightness clips any
-   compression near-white to pure #FFFFFF so parent multiply blend is 100% invisible */
+/* Direct video fallback (used when WebGL/canvas is unavailable such as local file://) */
 .ref-preloader-video,
 .ref-preloader-video-hidden,
 .ref-preloader-video.direct-video-fallback,
@@ -1442,8 +1446,32 @@ em {
     filter: contrast(1.08) brightness(1.04);
 }
 
+/* Keep source video at 0.1% opacity in-viewport during WebGL keying so iOS Safari
+   and Android Chrome continue hardware-decoding every video frame at 60fps */
+.ref-preloader-stage.webgl-keyed .ref-preloader-video,
+.ref-preloader-stage.webgl-keyed .ref-preloader-video.direct-video-fallback {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0.001;
+    z-index: 0;
+    filter: none;
+}
+
 .ref-preloader-canvas {
     display: none;
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: transparent;
+    pointer-events: none;
+}
+
+.ref-preloader-stage.webgl-keyed .ref-preloader-canvas {
+    display: block;
 }
 
 /* Discreet Skip Intro Button on Brand Screen Matching Reference Video */

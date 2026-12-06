@@ -640,13 +640,111 @@ function initCielona() {
     }
 
     /* ------------------------------------------------------------------------
-       4. REFERENCE CIELONA LOGO PRELOADER (HARDWARE-ACCELERATED VIDEO PLAYBACK)
-       - Plays `assets/preloader.mp4` (H.264) / `assets/preloader.webm` directly
-         with `mix-blend-mode: multiply` over `#FAF8F3` for identical rendering
-         across local dev, Vercel HTTPS production, desktop, and mobile devices.
-       - Handles network buffering on live production so playback never stalls
-         or times out prematurely before frames start rendering.
+       4. REFERENCE CIELONA LOGO PRELOADER (GPU WEBGL TRUE-ALPHA WHITE KEYER)
+       - Renders `assets/preloader.mp4` (H.264) / `assets/preloader.webm` through
+         a lightweight GPU WebGL fragment shader onto `#preloaderCanvas` so the
+         white/cream video backdrop becomes 100% transparent true alpha on BOTH
+         PC and mobile phones (bypassing iOS/Android hardware video overlay boxes
+         that ignore CSS mix-blend-mode).
+       - Automatically falls back to CSS `mix-blend-mode: multiply` if WebGL is
+         blocked (e.g., local `file://` security restriction).
        ------------------------------------------------------------------------ */
+    const brandContentBox = document.getElementById("brandContentBox");
+
+    function createWebGLWhiteKeyer(canvas) {
+        if (!canvas) return null;
+        const gl =
+            canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false }) ||
+            canvas.getContext("experimental-webgl", { alpha: true, premultipliedAlpha: true, antialias: false });
+        if (!gl) return null;
+
+        const vsSource = `
+            attribute vec2 a_pos;
+            varying vec2 v_uv;
+            void main() {
+                v_uv = vec2(a_pos.x * 0.5 + 0.5, 0.5 - a_pos.y * 0.5);
+                gl_Position = vec4(a_pos, 0.0, 1.0);
+            }
+        `;
+
+        const fsSource = `
+            precision mediump float;
+            uniform sampler2D u_tex;
+            varying vec2 v_uv;
+            void main() {
+                vec4 c = texture2D(u_tex, v_uv);
+                float cMax = max(c.r, max(c.g, c.b));
+                float cMin = min(c.r, min(c.g, c.b));
+                float chroma = cMax - cMin;
+                float lum = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+                float whiteness = lum - max(0.0, chroma - 0.06) * 1.2;
+                float alpha = clamp((0.95 - whiteness) / 0.17, 0.0, 1.0);
+                vec3 unmatted = alpha > 0.02
+                    ? clamp((c.rgb - vec3(1.0) * (1.0 - alpha)) / alpha, 0.0, 1.0)
+                    : c.rgb;
+                gl_FragColor = vec4(unmatted * alpha, alpha);
+            }
+        `;
+
+        function compileShader(type, source) {
+            const shader = gl.createShader(type);
+            gl.shaderSource(shader, source);
+            gl.compileShader(shader);
+            if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+                gl.deleteShader(shader);
+                return null;
+            }
+            return shader;
+        }
+
+        const vs = compileShader(gl.VERTEX_SHADER, vsSource);
+        const fs = compileShader(gl.FRAGMENT_SHADER, fsSource);
+        if (!vs || !fs) return null;
+
+        const program = gl.createProgram();
+        gl.attachShader(program, vs);
+        gl.attachShader(program, fs);
+        gl.linkProgram(program);
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+
+        gl.useProgram(program);
+
+        const posBuffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, posBuffer);
+        gl.bufferData(
+            gl.ARRAY_BUFFER,
+            new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+            gl.STATIC_DRAW
+        );
+
+        const posLoc = gl.getAttribLocation(program, "a_pos");
+        gl.enableVertexAttribArray(posLoc);
+        gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+        const texture = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+
+        return {
+            render(video) {
+                if (!video || video.readyState < 2 || video.videoWidth === 0) return false;
+                gl.bindTexture(gl.TEXTURE_2D, texture);
+                gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+                gl.clear(gl.COLOR_BUFFER_BIT);
+                gl.drawArrays(gl.TRIANGLES, 0, 6);
+                return true;
+            }
+        };
+    }
+
     function startBrandPreloader() {
         if (revealTriggered || siteRevealed) return;
         revealTriggered = true;
@@ -667,8 +765,41 @@ function initCielona() {
         }
 
         preloaderVideo.classList.add("direct-video-fallback");
-        if (preloaderCanvas) {
-            preloaderCanvas.style.display = "none";
+
+        // Initialize GPU WebGL alpha white-keyer (works on iOS Safari, Android Chrome, and PC)
+        let webglKeyer = null;
+        if (preloaderCanvas && brandContentBox) {
+            try {
+                webglKeyer = createWebGLWhiteKeyer(preloaderCanvas);
+                if (webglKeyer) {
+                    brandContentBox.classList.add("webgl-keyed");
+                }
+            } catch (_) {
+                webglKeyer = null;
+            }
+        }
+
+        function disableWebGLFallback() {
+            webglKeyer = null;
+            if (brandContentBox) {
+                brandContentBox.classList.remove("webgl-keyed");
+            }
+        }
+
+        function renderWebGLFrame() {
+            if (!webglKeyer || !preloaderVideo || siteRevealed) return;
+            try {
+                if (!preloaderVideo.paused && !preloaderVideo.ended) {
+                    webglKeyer.render(preloaderVideo);
+                }
+            } catch (_) {
+                // Local file:// SecurityError or GPU issue -> fall back to CSS multiply video
+                disableWebGLFallback();
+                return;
+            }
+            if (!preloaderVideo.ended && !siteRevealed && webglKeyer) {
+                preloaderRafId = requestAnimationFrame(renderWebGLFrame);
+            }
         }
 
         preloaderVideo.muted = true;
@@ -703,6 +834,9 @@ function initCielona() {
             if (playbackStarted || siteRevealed) return;
             playbackStarted = true;
             schedulePostPlaySafetyTimer();
+            if (webglKeyer && !preloaderRafId) {
+                preloaderRafId = requestAnimationFrame(renderWebGLFrame);
+            }
         }
 
         function attemptPlay() {
