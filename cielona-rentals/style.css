@@ -493,15 +493,13 @@ em {
     transform: translateX(0%);
 }
 
-/* Smooth cubic-bezier sliding transition when opening automatically */
+/* JS requestAnimationFrame drives the exact 620ms easeInOutQuart / 360ms easeOutCubic
+   sliding motion — disable competing CSS transform transitions so frames never double-ease or lag */
 .door-intro.auto-sliding .ref-door,
-.door-intro.auto-sliding .ref-door-wrapper {
-    transition: transform var(--ref-door-slide-duration) var(--ref-door-slide-easing);
-}
-
+.door-intro.auto-sliding .ref-door-wrapper,
 .door-intro.spring-closing .ref-door,
 .door-intro.spring-closing .ref-door-wrapper {
-    transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: none;
 }
 
 .ref-door-slab {
@@ -1400,16 +1398,10 @@ em {
     transform: scale(0.98) translateY(-24px);
 }
 
+/* Hardware-accelerated direct video presentation with seamless multiply white-keying
+   over #FAF8F3 — identical across local file://, Vercel HTTPS, desktop, and mobile */
 .ref-preloader-video,
-.ref-preloader-video-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    opacity: 0;
-    pointer-events: none;
-}
-
-/* Fallback if browser blocks canvas getImageData on local file:// protocol */
+.ref-preloader-video-hidden,
 .ref-preloader-video.direct-video-fallback,
 .ref-preloader-video-hidden.direct-video-fallback {
     position: relative;
@@ -1417,14 +1409,15 @@ em {
     height: 100%;
     object-fit: contain;
     opacity: 1;
+    display: block;
+    pointer-events: none;
     mix-blend-mode: multiply;
+    filter: brightness(1.02) contrast(1.02);
+    transform: translateZ(0);
 }
 
 .ref-preloader-canvas {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    display: block;
+    display: none;
 }
 
 /* Discreet Skip Intro Button on Brand Screen Matching Reference Video */
