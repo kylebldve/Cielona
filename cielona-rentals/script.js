@@ -20,23 +20,17 @@ document.addEventListener("DOMContentLoaded", () => {
     /* ------------------------------------------------------------------------
        1. DOM ELEMENT REFERENCES
        ------------------------------------------------------------------------ */
-    // Reference Double-Door & Preloader Intro Elements
+    // Intro & Reveal Elements
     const doorIntro = document.getElementById("doorIntro");
     const brandIntro = document.getElementById("brandIntro");
     const mainWebsite = document.getElementById("mainWebsite");
     const openDoorsBtn = document.getElementById("openDoors");
+    const skipIntroBtn = document.getElementById("skipIntro");
     const skipBrandBtn = document.getElementById("skipBrand");
     const doorLeft = document.getElementById("doorLeft");
     const doorRight = document.getElementById("doorRight");
-    const doorRadialGlow = document.getElementById("doorRadialGlow");
-    const doorLightSeam = document.getElementById("doorLightSeam");
-    const doorSheenLeft = document.getElementById("doorSheenLeft");
-    const doorSheenRight = document.getElementById("doorSheenRight");
-    const welcomeHanger = document.getElementById("welcomeHanger");
-    const doorDragZone = document.getElementById("doorDragZone");
+    const doorHoldProgressFill = document.getElementById("doorHoldProgressFill");
     const doorHoldSubtext = document.getElementById("doorHoldSubtext");
-    const preloaderCanvas = document.getElementById("preloaderCanvas");
-    const preloaderVideo = document.getElementById("preloaderVideo");
 
     // Back to Top Elements
     const footerBackToTopBtn = document.getElementById("footerBackToTop");
@@ -130,7 +124,7 @@ document.addEventListener("DOMContentLoaded", () => {
             dressImage: "images/rosera.png",
             modelImage: null
         },
-        /* === MANUAL EDITING: VIVIENNE (LONG DRESS & GOWNS — HAS MODEL VIEW PHOTO) === */
+        /* === MANUAL EDITING: VIVIENNE (LONG DRESS & GOWNS) === */
         vivienne: {
             name: "Vivienne",
             category: "gown",
@@ -141,7 +135,7 @@ document.addEventListener("DOMContentLoaded", () => {
             deposit: 500,
             description: "Dramatic jet-black silhouette featuring a regal boned corset and voluminous bubble hem skirt.",
             dressImage: "images/vivienne.png",
-            modelImage: "images/vivienneM.jpg"
+            modelImage: null
         },
         /* === MANUAL EDITING: AMBER (MINI DRESS & COCKTAILS — HAS MODEL VIEW PHOTO) === */
         amber: {
@@ -199,382 +193,172 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
     /* ------------------------------------------------------------------------
-       3. EXACT REFERENCE DOUBLE-DOOR OPENING & LOGO PRELOADER
-       Replicated 1:1 from the reference video:
-       - Horizontal drag / pull interaction on `#doorDragZone` with velocity threshold
-       - "Open the door" click activation on `#openDoors` with 620ms cubic-bezier slide
-       - Dynamic swing animation on hanging Welcome sign (`#welcomeHanger`)
-       - Warm interior radial glow expansion & sheen reflections
-       - Seamless transition into the reference logo preloader (`#brandIntro`)
-       - 1280x720 canvas rendering with white-background keyer (`Gd`)
-       - Fallback support for local file:// execution & skip intro button
+       3. DOUBLE-DOOR OPENING & ENHANCED LUXURY BRAND LOGO REVEAL SEQUENCE
        ------------------------------------------------------------------------ */
     let doorsOpened = false;
-    let doorsCompleting = false;
     let revealTriggered = false;
     let siteRevealed = false;
-    let doorTimer = null;
-    let preloaderRafId = null;
-    let preloaderTimeout = null;
+    let doorFallbackTimer = null;
+    let doorCleanupTimer = null;
+    let finishLogoTimer = null;
+    let brandTimer = null;
+    let doorRafId = null;
 
-    // Interaction State
-    let currentDoorProgress = 0; // 0..1
-    let isDragging = false;
-    let dragStartX = 0;
-    let dragLastX = 0;
-    let dragLastTime = 0;
-    let dragVelocityX = 0;
+    // Click-and-Hold / Touch-and-Hold Door Opening State
+    let isHoldingDoor = false;
+    let lastHoldTimestamp = null;
+    let targetOpenProgress = 0;   // 0..1 progressive opening accumulator
+    let currentOpenProgress = 0;  // 0..1 smoothed interpolated progress
 
-    /* MANUAL EDITING: DOOR OPENING TIMING & VELOCITY SENSITIVITY
-       - `DOOR_SLIDE_DURATION_MS`: Duration for automatic door opening slide (ms).
-       - `DOOR_RELEASE_THRESHOLD`: Drag progress (0..1) required to automatically finish opening.
-       - `DOOR_VELOCITY_THRESHOLD`: Quick flick velocity (px/sec) that triggers completion even below 0.45 progress. */
-    const DOOR_SLIDE_DURATION_MS = 620;
-    const DOOR_RELEASE_THRESHOLD = 0.45;
-    const DOOR_VELOCITY_THRESHOLD = 420;
+    /* MANUAL EDITING: DOOR HOLD DURATION
+       Total press-and-hold duration in milliseconds (ms) required to progressively open the doors from 0% to 100%. */
+    const HOLD_DURATION_MS = 1350;
+
+    /* MANUAL EDITING: MAXIMUM DOOR OPENING ANGLE
+       Maximum outward 3D hinge rotation angle in degrees (-105deg for left door, +105deg for right door). */
+    const MAX_DOOR_OPEN_ANGLE = 105;
+
+    /* MANUAL EDITING: DOOR OPENING EASING
+       Smoothing interpolation factor (0.05 = slower/heavier damping, 0.25 = snappier response) while holding the doors. */
+    const DOOR_OPEN_LERP_EASING = 0.16;
+
+    /* MANUAL EDITING: DOOR OPENING THRESHOLD
+       - `DOOR_HOLD_COMPLETE_THRESHOLD`: Smoothed progress (0..1) at which holding automatically completes the door swing.
+       - `DOOR_RELEASE_COMPLETE_THRESHOLD`: Target progress (0..1) past which releasing the mouse/touch still finishes opening automatically. */
+    const DOOR_HOLD_COMPLETE_THRESHOLD = 0.92;
+    const DOOR_RELEASE_COMPLETE_THRESHOLD = 0.78;
+
+    /* MANUAL EDITING: LOGO FINISHING DELAY
+       Time in milliseconds (ms) after the logo reveal starts before the logo begins its finishing fade/scale transition. */
+    const LOGO_FINISHING_DELAY_MS = 3550;
+
+    /* MANUAL EDITING: HOMEPAGE REVEAL TIMING
+       Total time in milliseconds (ms) for the logo sequence before `#brandIntro` hides completely and page scroll unlocks. */
+    const HOMEPAGE_REVEAL_TIMING_MS = 4250;
 
     const prefersReducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    // Lock page scroll while entrance doors are active
+    // Lock page scroll initially
     document.body.classList.add("locked");
 
-    /**
-     * Updates left & right door translations and environmental effects
-     * based on progress (0.0 to 1.0).
-     */
-    function updateDoorVisuals(p) {
-        const clamped = Math.max(0, Math.min(1, p));
-        currentDoorProgress = clamped;
+    function clearAllIntroTimers() {
+        if (doorFallbackTimer) { clearTimeout(doorFallbackTimer); doorFallbackTimer = null; }
+        if (doorCleanupTimer) { clearTimeout(doorCleanupTimer); doorCleanupTimer = null; }
+        if (finishLogoTimer) { clearTimeout(finishLogoTimer); finishLogoTimer = null; }
+        if (brandTimer) { clearTimeout(brandTimer); brandTimer = null; }
+        if (doorRafId) { cancelAnimationFrame(doorRafId); doorRafId = null; }
+    }
 
-        // Slide doors horizontally outward
+    function clearInlineDoorStyles() {
+        if (doorIntro) {
+            doorIntro.classList.remove("interactive-active", "holding-door");
+        }
         if (doorLeft) {
-            doorLeft.style.transform = `translateX(${(-clamped * 100).toFixed(2)}%)`;
+            doorLeft.style.transform = "";
+            doorLeft.style.filter = "";
         }
         if (doorRight) {
-            doorRight.style.transform = `translateX(${(clamped * 100).toFixed(2)}%)`;
+            doorRight.style.transform = "";
+            doorRight.style.filter = "";
         }
-
-        // Expanding warm interior glow
-        if (doorRadialGlow) {
-            const glowOpacity = 0.35 + clamped * 0.65;
-            const glowScale = 0.9 + clamped * 0.35;
-            doorRadialGlow.style.opacity = glowOpacity.toFixed(3);
-            doorRadialGlow.style.transform = `scale(${glowScale.toFixed(3)})`;
-        }
-
-        // Center light seam
-        if (doorLightSeam) {
-            const seamOpacity = clamped > 0.02 && clamped < 0.95 ? (1 - clamped * 0.8) : 0;
-            doorLightSeam.style.opacity = seamOpacity.toFixed(3);
-        }
-
-        // Specular sheen reflections
-        if (doorSheenLeft) {
-            doorSheenLeft.style.opacity = (clamped * 0.55).toFixed(3);
-        }
-        if (doorSheenRight) {
-            doorSheenRight.style.opacity = (clamped * 0.55).toFixed(3);
-        }
+        const welcomeHanger = document.getElementById("welcomeHanger");
+        const doorControls = document.querySelector(".door-controls");
+        if (welcomeHanger) welcomeHanger.style.opacity = "";
+        if (doorControls) doorControls.style.opacity = "";
     }
 
-    /**
-     * Smoothly tweens door progress between start and end values using cubic-bezier easing.
-     */
-    function tweenDoorProgress(fromVal, toVal, durationMs, easingFn, onComplete) {
-        const startTime = performance.now();
-
-        function step(now) {
-            const elapsed = Math.max(0, now - startTime);
-            const linearT = Math.min(1, elapsed / durationMs);
-            const easedT = easingFn ? easingFn(linearT) : linearT;
-            const val = fromVal + (toVal - fromVal) * easedT;
-            updateDoorVisuals(val);
-
-            if (linearT < 1) {
-                requestAnimationFrame(step);
-            } else {
-                updateDoorVisuals(toVal);
-                if (typeof onComplete === "function") {
-                    onComplete();
-                }
-            }
-        }
-
-        requestAnimationFrame(step);
-    }
-
-    // Reference cubic-bezier(0.77, 0, 0.175, 1) approximation
-    function easeInOutQuart(t) {
-        return t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
-    }
-
-    // Spring cubic-bezier(0.22, 1, 0.36, 1)
-    function easeOutCubic(t) {
-        return 1 - Math.pow(1 - t, 3);
-    }
-
-    /**
-     * Activates the door opening sequence (from button click or completed drag).
-     */
-    function openDoors(duration = DOOR_SLIDE_DURATION_MS) {
-        if (doorsOpened || doorsCompleting || siteRevealed) return;
-        doorsCompleting = true;
-        isDragging = false;
-
-        if (doorIntro) {
-            doorIntro.classList.remove("dragging", "spring-closing");
-            doorIntro.classList.add("auto-sliding");
-        }
-
-        // Welcome sign swing animation
-        if (welcomeHanger) {
-            welcomeHanger.classList.add("opening");
-        }
-
-        if (prefersReducedMotion) {
-            updateDoorVisuals(1);
-            onDoorsFullyOpen();
-            return;
-        }
-
-        tweenDoorProgress(currentDoorProgress, 1, duration, easeInOutQuart, onDoorsFullyOpen);
-    }
-
-    function onDoorsFullyOpen() {
+    function openDoors() {
+        if (doorsOpened || siteRevealed) return;
         doorsOpened = true;
-        doorsCompleting = false;
+        isHoldingDoor = false;
+        lastHoldTimestamp = null;
 
-        // At 720ms after start, fade out door intro and trigger the logo preloader
-        doorTimer = setTimeout(() => {
-            if (doorIntro) {
-                doorIntro.classList.add("entered");
-            }
-            startBrandPreloader();
-        }, 120);
-    }
+        if (doorRafId) {
+            cancelAnimationFrame(doorRafId);
+            doorRafId = null;
+        }
 
-    /**
-     * Interactive horizontal drag / pull handling
-     */
-    function onDragStart(e) {
-        if (doorsOpened || doorsCompleting || siteRevealed) return;
-        if (e && typeof e.button === "number" && e.button !== 0) return;
+        if (doorHoldProgressFill) {
+            doorHoldProgressFill.style.width = "100%";
+        }
+        if (doorHoldSubtext) {
+            doorHoldSubtext.textContent = "Welcome to Cielona Rentals...";
+        }
 
-        isDragging = true;
-        dragStartX = e.clientX;
-        dragLastX = e.clientX;
-        dragLastTime = performance.now();
-        dragVelocityX = 0;
-
+        // Remove inline interactive styles on next frame so CSS transition smoothly completes from current angle to 105deg
         if (doorIntro) {
-            doorIntro.classList.add("dragging");
-            doorIntro.classList.remove("auto-sliding", "spring-closing");
+            doorIntro.classList.remove("interactive-active", "holding-door");
         }
 
-        if (doorDragZone && doorDragZone.setPointerCapture && e.pointerId) {
-            try { doorDragZone.setPointerCapture(e.pointerId); } catch (_) {}
-        }
-    }
+        brandIntro.classList.add("show");
+        brandIntro.setAttribute("aria-hidden", "false");
 
-    function onDragMove(e) {
-        if (!isDragging || doorsOpened || doorsCompleting || siteRevealed) return;
-
-        const deltaX = Math.abs(e.clientX - dragStartX);
-        const threshold = Math.max(160, Math.min(window.innerWidth * 0.32, 320));
-        const progress = Math.min(Math.max(deltaX / threshold, 0), 1);
-
-        const now = performance.now();
-        const dt = (now - dragLastTime) / 1000;
-        if (dt > 0.005) {
-            dragVelocityX = (e.clientX - dragLastX) / dt;
-            dragLastX = e.clientX;
-            dragLastTime = now;
-        }
-
-        updateDoorVisuals(progress);
-    }
-
-    function onDragEnd() {
-        if (!isDragging || doorsOpened || doorsCompleting || siteRevealed) return;
-        isDragging = false;
-
-        if (doorIntro) {
-            doorIntro.classList.remove("dragging");
-        }
-
-        // If pulled past threshold (45%) or flicked with high velocity
-        if (currentDoorProgress >= DOOR_RELEASE_THRESHOLD || Math.abs(dragVelocityX) >= DOOR_VELOCITY_THRESHOLD) {
-            openDoors(420);
-        } else {
-            // Spring back to closed
-            if (doorIntro) {
-                doorIntro.classList.add("spring-closing");
-            }
-            tweenDoorProgress(currentDoorProgress, 0, 360, easeOutCubic, () => {
-                if (doorIntro) {
-                    doorIntro.classList.remove("spring-closing");
-                }
-            });
-        }
-    }
-
-    if (doorDragZone) {
-        doorDragZone.addEventListener("pointerdown", onDragStart);
-        doorDragZone.addEventListener("pointermove", onDragMove);
-        doorDragZone.addEventListener("pointerup", onDragEnd);
-        doorDragZone.addEventListener("pointercancel", onDragEnd);
-    }
-
-    if (openDoorsBtn) {
-        openDoorsBtn.addEventListener("click", () => openDoors(DOOR_SLIDE_DURATION_MS));
-        openDoorsBtn.addEventListener("keydown", (e) => {
-            if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                openDoors(DOOR_SLIDE_DURATION_MS);
-            }
+        requestAnimationFrame(() => {
+            clearInlineDoorStyles();
+            doorIntro.classList.add("opening");
         });
-    }
 
-    /* ------------------------------------------------------------------------
-       4. REFERENCE CIELONA LOGO PRELOADER CANVAS & VIDEO KEYER
-       - Plays `assets/preloader.webm` / `assets/preloader.mp4`
-       - Keys out the white background in real-time onto the cream background
-       - Has automatic fallback for local file:// environments
-       - Smoothly fades out and reveals `#mainWebsite`
-       ------------------------------------------------------------------------ */
-    /**
-     * White-keying shader from reference code (`Gd`)
-     */
-    function applyWhiteKey(ctx, width, height) {
-        try {
-            const frame = ctx.getImageData(0, 0, width, height);
-            const data = frame.data;
-            const len = data.length;
-            for (let i = 0; i < len; i += 4) {
-                const r = data[i], g = data[i + 1], b = data[i + 2];
-                const brightness = (r * 299 + g * 587 + b * 114) / 1000;
-                if (brightness > 245) {
-                    data[i + 3] = 0;
-                } else if (brightness > 200) {
-                    data[i + 3] = Math.round(((245 - brightness) / 45) * 255);
-                }
+        function triggerBrandReveal() {
+            if (revealTriggered || siteRevealed) return;
+            revealTriggered = true;
+
+            if (doorFallbackTimer) {
+                clearTimeout(doorFallbackTimer);
+                doorFallbackTimer = null;
             }
-            ctx.putImageData(frame, 0, 0);
-        } catch (_) {
-            // If getImageData throws (e.g. cross-origin/local file:), fallback to direct video
-            if (preloaderVideo) {
-                preloaderVideo.classList.add("direct-video-fallback");
-            }
-            if (preloaderCanvas) {
-                preloaderCanvas.style.display = "none";
-            }
-        }
-    }
 
-    function startBrandPreloader() {
-        if (revealTriggered || siteRevealed) return;
-        revealTriggered = true;
+            doorIntro.classList.add("hidden");
+            doorIntro.setAttribute("aria-hidden", "true");
+            doorCleanupTimer = setTimeout(() => {
+                doorIntro.style.display = "none";
+            }, 480);
 
-        if (doorIntro) {
-            doorIntro.style.display = "none";
-        }
-
-        if (brandIntro) {
-            brandIntro.classList.add("show");
-            brandIntro.setAttribute("aria-hidden", "false");
             requestAnimationFrame(() => {
                 brandIntro.classList.add("animating");
             });
+
+            /* MANUAL EDITING: LOGO FINISHING DELAY */
+            finishLogoTimer = setTimeout(() => {
+                if (siteRevealed) return;
+                mainWebsite.classList.add("visible");
+                mainWebsite.setAttribute("aria-hidden", "false");
+
+                brandIntro.classList.add("finishing");
+            }, LOGO_FINISHING_DELAY_MS);
+
+            /* MANUAL EDITING: HOMEPAGE REVEAL TIMING */
+            brandTimer = setTimeout(showWebsite, HOMEPAGE_REVEAL_TIMING_MS);
         }
 
-        let ctx = null;
-        if (preloaderCanvas && preloaderCanvas.getContext) {
-            ctx = preloaderCanvas.getContext("2d", { willReadFrequently: true });
-        }
-
-        function renderPreloaderFrame() {
-            if (!preloaderVideo || siteRevealed) return;
-
-            if (!preloaderVideo.paused && !preloaderVideo.ended) {
-                if (ctx) {
-                    ctx.clearRect(0, 0, 1280, 720);
-                    ctx.drawImage(preloaderVideo, 0, 0, 1280, 720);
-                    applyWhiteKey(ctx, 1280, 720);
+        if (doorLeft) {
+            doorLeft.addEventListener("transitionend", function onDoorTransitionEnd(e) {
+                if (e.target === doorLeft && e.propertyName === "transform") {
+                    doorLeft.removeEventListener("transitionend", onDoorTransitionEnd);
+                    triggerBrandReveal();
                 }
-            }
-
-            if (!preloaderVideo.ended && !siteRevealed) {
-                preloaderRafId = requestAnimationFrame(renderPreloaderFrame);
-            }
+            });
         }
 
-        if (preloaderVideo) {
-            preloaderVideo.currentTime = 0;
-            preloaderVideo.muted = true;
-            preloaderVideo.playsInline = true;
-
-            const playPromise = preloaderVideo.play();
-            if (playPromise !== undefined) {
-                playPromise.then(() => {
-                    preloaderRafId = requestAnimationFrame(renderPreloaderFrame);
-                }).catch(() => {
-                    // Autoplay prevented; fallback gracefully
-                    if (preloaderVideo) {
-                        preloaderVideo.classList.add("direct-video-fallback");
-                    }
-                });
-            }
-
-            preloaderVideo.onended = () => {
-                finishBrandIntro();
-            };
-        }
-
-        // Safety fallback timer if video metadata takes too long (~4.5s)
-        preloaderTimeout = setTimeout(() => {
-            finishBrandIntro();
-        }, 4600);
-    }
-
-    function finishBrandIntro() {
-        if (siteRevealed) return;
-
-        if (preloaderRafId) {
-            cancelAnimationFrame(preloaderRafId);
-            preloaderRafId = null;
-        }
-        if (preloaderTimeout) {
-            clearTimeout(preloaderTimeout);
-            preloaderTimeout = null;
-        }
-
-        if (brandIntro) {
-            brandIntro.classList.add("finishing");
-        }
-
-        setTimeout(() => {
-            showWebsite();
-        }, 550);
+        const remainingRatio = Math.max(0.22, 1 - currentOpenProgress);
+        doorFallbackTimer = setTimeout(triggerBrandReveal, Math.round(1700 * remainingRatio));
     }
 
     function skipDoorIntro() {
         if (siteRevealed) return;
         doorsOpened = true;
-        doorsCompleting = false;
         revealTriggered = true;
+        isHoldingDoor = false;
+        clearAllIntroTimers();
+        clearInlineDoorStyles();
 
-        if (doorTimer) { clearTimeout(doorTimer); doorTimer = null; }
-        if (preloaderRafId) { cancelAnimationFrame(preloaderRafId); preloaderRafId = null; }
-        if (preloaderTimeout) { clearTimeout(preloaderTimeout); preloaderTimeout = null; }
+        doorIntro.classList.remove("opening");
+        doorIntro.classList.add("hidden");
+        doorIntro.setAttribute("aria-hidden", "true");
+        doorIntro.style.display = "none";
 
-        if (doorIntro) {
-            doorIntro.classList.add("hidden");
-            doorIntro.style.display = "none";
-        }
-        if (brandIntro) {
-            brandIntro.classList.remove("show", "animating", "finishing");
-            brandIntro.style.display = "none";
-        }
+        brandIntro.classList.remove("show", "animating", "finishing");
+        brandIntro.setAttribute("aria-hidden", "true");
+        brandIntro.style.display = "none";
 
         showWebsite();
     }
@@ -582,34 +366,201 @@ document.addEventListener("DOMContentLoaded", () => {
     function showWebsite() {
         if (siteRevealed) return;
         siteRevealed = true;
-        doorsCompleting = false;
-        isDragging = false;
+        isHoldingDoor = false;
+        clearAllIntroTimers();
+        clearInlineDoorStyles();
 
-        if (doorTimer) { clearTimeout(doorTimer); doorTimer = null; }
-        if (preloaderRafId) { cancelAnimationFrame(preloaderRafId); preloaderRafId = null; }
-        if (preloaderTimeout) { clearTimeout(preloaderTimeout); preloaderTimeout = null; }
+        mainWebsite.classList.add("visible");
+        mainWebsite.setAttribute("aria-hidden", "false");
 
-        if (doorIntro) {
-            doorIntro.style.display = "none";
-        }
-        if (brandIntro) {
-            brandIntro.classList.remove("show", "animating");
-            brandIntro.setAttribute("aria-hidden", "true");
-            brandIntro.style.display = "none";
-        }
+        brandIntro.classList.remove("show", "animating");
+        brandIntro.setAttribute("aria-hidden", "true");
+        brandIntro.style.display = "none";
 
-        if (mainWebsite) {
-            mainWebsite.classList.add("visible");
-            mainWebsite.setAttribute("aria-hidden", "false");
-        }
-
+        doorIntro.style.display = "none";
         document.body.classList.remove("locked");
+
         startHeroAutoplay();
     }
 
-    if (skipBrandBtn) {
-        skipBrandBtn.addEventListener("click", skipDoorIntro);
+    if (skipIntroBtn) skipIntroBtn.addEventListener("click", skipDoorIntro);
+    if (skipBrandBtn) skipBrandBtn.addEventListener("click", skipDoorIntro);
+
+    // Accessible button & keyboard activation
+    if (openDoorsBtn) {
+        openDoorsBtn.addEventListener("click", () => {
+            if (!doorsOpened && !siteRevealed && targetOpenProgress < 0.08) {
+                openDoors();
+            }
+        });
+        openDoorsBtn.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                openDoors();
+            }
+        });
     }
+
+    if (doorLeft) {
+        doorLeft.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                openDoors();
+            }
+        });
+    }
+    if (doorRight) {
+        doorRight.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                openDoors();
+            }
+        });
+    }
+
+
+    /* ------------------------------------------------------------------------
+       4. CLICK-AND-HOLD & TOUCH-AND-HOLD DOOR OPENING INTERACTION
+       - Pressing and holding on the doors smoothly and progressively opens both doors symmetrically
+       - Releasing early smoothly pauses at current progress (never abruptly snaps shut or resets)
+       - Holding again continues seamlessly from the current progress
+       - Reaching the hold threshold automatically finishes opening the doors and starts logo reveal
+       ------------------------------------------------------------------------ */
+    function renderHoldDoorProgress(timestamp) {
+        if (doorsOpened || siteRevealed) {
+            doorRafId = null;
+            return;
+        }
+
+        if (isHoldingDoor) {
+            if (lastHoldTimestamp === null) {
+                lastHoldTimestamp = timestamp;
+            }
+            const elapsed = Math.max(0, timestamp - lastHoldTimestamp);
+            lastHoldTimestamp = timestamp;
+
+            const deltaProgress = elapsed / HOLD_DURATION_MS;
+            targetOpenProgress = Math.min(1, targetOpenProgress + deltaProgress);
+        } else {
+            lastHoldTimestamp = null;
+        }
+
+        /* MANUAL EDITING: DOOR OPENING EASING */
+        // Smooth interpolation (lerp) toward target progress
+        currentOpenProgress += (targetOpenProgress - currentOpenProgress) * DOOR_OPEN_LERP_EASING;
+
+        if (Math.abs(targetOpenProgress - currentOpenProgress) < 0.001) {
+            currentOpenProgress = targetOpenProgress;
+        }
+
+        /* MANUAL EDITING: MAXIMUM DOOR OPENING ANGLE */
+        const maxInteractiveAngle = MAX_DOOR_OPEN_ANGLE;
+        const angle = currentOpenProgress * maxInteractiveAngle;
+        const brightness = 1 - (currentOpenProgress * 0.14);
+        const fadeOverlay = Math.max(0, 1 - (currentOpenProgress * 1.45));
+
+        if (doorIntro) {
+            doorIntro.classList.add("interactive-active");
+        }
+        if (brandIntro && currentOpenProgress > 0.02 && !brandIntro.classList.contains("show")) {
+            brandIntro.classList.add("show");
+            brandIntro.setAttribute("aria-hidden", "false");
+        }
+        if (doorLeft) {
+            doorLeft.style.transform = `rotateY(${-angle.toFixed(2)}deg)`;
+            doorLeft.style.filter = `brightness(${brightness.toFixed(3)})`;
+        }
+        if (doorRight) {
+            doorRight.style.transform = `rotateY(${angle.toFixed(2)}deg)`;
+            doorRight.style.filter = `brightness(${brightness.toFixed(3)})`;
+        }
+
+        if (doorHoldProgressFill) {
+            const pct = Math.min(100, Math.round(currentOpenProgress * 100));
+            doorHoldProgressFill.style.width = `${pct}%`;
+        }
+
+        const welcomeHanger = document.getElementById("welcomeHanger");
+        const doorControls = document.querySelector(".door-controls");
+        if (welcomeHanger) welcomeHanger.style.opacity = fadeOverlay.toFixed(3);
+        if (doorControls) doorControls.style.opacity = Math.max(0.28, fadeOverlay).toFixed(3);
+
+        /* MANUAL EDITING: DOOR OPENING THRESHOLD */
+        // Once hold duration reaches completion threshold, finish opening automatically & start logo reveal
+        if (currentOpenProgress >= DOOR_HOLD_COMPLETE_THRESHOLD || targetOpenProgress >= 0.98) {
+            doorRafId = null;
+            openDoors();
+            return;
+        }
+
+        if (isHoldingDoor || Math.abs(targetOpenProgress - currentOpenProgress) > 0.001) {
+            doorRafId = requestAnimationFrame(renderHoldDoorProgress);
+        } else {
+            doorRafId = null;
+        }
+    }
+
+    function startHoldingDoor(e) {
+        if (doorsOpened || siteRevealed) return;
+        // Ignore Skip Intro button clicks
+        if (e && e.target && e.target.closest("#skipIntro")) return;
+        // Only respond to primary mouse button or touch/pen
+        if (e && typeof e.button === "number" && e.button !== 0) return;
+
+        if (prefersReducedMotion) {
+            openDoors();
+            return;
+        }
+
+        isHoldingDoor = true;
+        lastHoldTimestamp = null;
+
+        if (doorIntro) {
+            doorIntro.classList.add("holding-door");
+        }
+        if (doorHoldSubtext) {
+            doorHoldSubtext.textContent = "Keep holding to open doors...";
+        }
+
+        if (!doorRafId) {
+            doorRafId = requestAnimationFrame(renderHoldDoorProgress);
+        }
+    }
+
+    function stopHoldingDoor() {
+        if (!isHoldingDoor || doorsOpened || siteRevealed) return;
+        isHoldingDoor = false;
+        lastHoldTimestamp = null;
+
+        if (doorIntro) {
+            doorIntro.classList.remove("holding-door");
+        }
+
+        /* MANUAL EDITING: DOOR OPENING THRESHOLD */
+        // If user already held past threshold (default 78%), complete opening smoothly
+        if (targetOpenProgress >= DOOR_RELEASE_COMPLETE_THRESHOLD) {
+            openDoors();
+            return;
+        }
+
+        // Otherwise pause smoothly at current progress so holding again resumes seamlessly
+        if (doorHoldSubtext && targetOpenProgress > 0.03) {
+            doorHoldSubtext.textContent = "Hold again to continue opening...";
+        }
+    }
+
+    if (doorIntro) {
+        doorIntro.addEventListener("pointerdown", startHoldingDoor);
+        doorIntro.addEventListener("contextmenu", (e) => {
+            if (!doorsOpened && !siteRevealed) {
+                e.preventDefault();
+            }
+        });
+    }
+
+    window.addEventListener("pointerup", stopHoldingDoor);
+    window.addEventListener("pointercancel", stopHoldingDoor);
+    window.addEventListener("blur", stopHoldingDoor);
 
 
     /* ------------------------------------------------------------------------
