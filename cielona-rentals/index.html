@@ -19,6 +19,15 @@
 
     <!-- Main Stylesheet -->
     <link rel="stylesheet" href="style.css">
+
+    <!-- Preload Preloader Video Early for Instant Production Playback -->
+    <link rel="preload" as="video" href="assets/preloader.mp4" type="video/mp4">
+
+    <!-- Vercel Web Analytics (Official Static HTML Integration) -->
+    <script>
+        window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+    </script>
+    <script defer src="/_vercel/insights/script.js"></script>
 </head>
 
 <body>
@@ -663,10 +672,10 @@
         <!-- Real-Time Keyed Canvas (Exact 1280x720 Preloader from Reference Video) -->
         <canvas id="preloaderCanvas" width="1280" height="720" class="ref-preloader-canvas"></canvas>
 
-        <!-- Reference Preloader Video Source (`assets/preloader.webm` & `assets/preloader.mp4`) -->
-        <video id="preloaderVideo" muted playsinline preload="auto" class="ref-preloader-video" tabindex="-1" aria-hidden="true">
-            <source src="assets/preloader.webm" type="video/webm">
+        <!-- Reference Preloader Video Source (`assets/preloader.mp4` H.264 first for universal mobile/desktop decode, `assets/preloader.webm` fallback) -->
+        <video id="preloaderVideo" muted playsinline webkit-playsinline preload="auto" disablePictureInPicture class="ref-preloader-video direct-video-fallback" tabindex="-1" aria-hidden="true">
             <source src="assets/preloader.mp4" type="video/mp4">
+            <source src="assets/preloader.webm" type="video/webm">
         </video>
     </div>
 
